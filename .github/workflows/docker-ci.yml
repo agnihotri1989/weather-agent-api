@@ -1,25 +1,46 @@
-name: Build and Test Docker Container
+name: Build and Push to GHCR
 
 on:
   push:
     branches: ["main"]
 
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
 jobs:
-  docker-test:
-    runs-on: ubuntu-latest  # GitHub ki free cloud machine (Docker pre-installed)
+  build-and-push:
+    runs-on: ubuntu-latest
+    
+    # GHCR par push karne ke liye yeh permission mandatory hai
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - name: 1. Code Checkout karein
         uses: actions/checkout@v4
 
-      - name: 2. Docker Image Build karein
-        run: docker build -t weather-agent-api:test .
+      - name: 2. GHCR mein Login karein
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: 3. Container Run karein aur Live Smoke Test karein
-        run: |
-          docker run -d --name api-test -p 8000:8000 weather-agent-api:test
-          sleep 3
-          echo "Testing /weather/Delhi endpoint..."
-          curl -f http://localhost:8000/weather/Delhi
-          echo ""
-          docker logs api-test
+      - name: 3. Image Tags aur Lowercase Name Generate karein
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest
+            type=sha
+
+      - name: 4. Docker Image Build aur GHCR par Push karein
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

@@ -44,3 +44,6 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+      - name: 5. Trigger Render Auto-Deploy
+        run: curl -f "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
